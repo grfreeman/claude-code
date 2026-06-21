@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>See You Down the Road — Economy Simulator</title>
+  <link rel="stylesheet" href="src/styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+</head>
+<body>
+<div id="app">
+
+  <header>
+    <h1>See You Down the Road — Economy Simulator</h1>
+    <nav class="tab-bar" role="tablist">
+      <button class="tab-btn active" data-tab="config" role="tab">Configure</button>
+      <button class="tab-btn" data-tab="stats" role="tab">Aggregate Stats</button>
+      <button class="tab-btn" data-tab="single" role="tab">Single Game</button>
+    </nav>
+  </header>
+
+  <main>
+
+    <!-- ── CONFIG PANEL ──────────────────────────────────────────────── -->
+    <section id="panel-config" class="tab-panel active">
+      <div class="config-grid">
+
+        <!-- Players -->
+        <div class="card" style="grid-column: 1 / -1">
+          <h2>Players</h2>
+          <div class="form-row">
+            <label for="num-players">Player count: <strong id="num-players-label">4</strong></label>
+            <input type="range" id="num-players" min="2" max="10" step="1" value="4">
+          </div>
+          <p style="font-size:0.75rem;color:var(--text-muted);margin-bottom:10px">
+            Strategy = how they cooperate in rolls &amp; reach-outs. &nbsp;
+            Indulge = when they borrow spoons from tomorrow.
+          </p>
+          <div id="player-rows"></div>
+        </div>
+
+        <!-- Rule knobs -->
+        <div class="card">
+          <h2>Spoon Economy</h2>
+          <div class="form-row">
+            <label for="rule-spoonMaxBase">Max spoons (base)</label>
+            <input type="number" id="rule-spoonMaxBase" min="1" max="30" step="1" value="10">
+          </div>
+          <div class="form-row">
+            <label for="rule-ante">Ante per encounter</label>
+            <input type="number" id="rule-ante" min="0" max="5" step="1" value="1">
+          </div>
+          <div class="form-row">
+            <label for="rule-postEncounterLoss">Post-encounter loss</label>
+            <input type="number" id="rule-postEncounterLoss" min="0" max="5" step="1" value="1">
+          </div>
+          <div class="form-row">
+            <label for="rule-memoryProbability">Memory of dead probability</label>
+            <input type="number" id="rule-memoryProbability" min="0" max="1" step="0.05" value="0.5">
+          </div>
+        </div>
+
+        <!-- Encounter rules -->
+        <div class="card">
+          <h2>Encounters</h2>
+          <div class="form-row">
+            <label for="rule-encounterBase">Base encounters/day</label>
+            <select id="rule-encounterBase">
+              <option value="auto" selected>numPlayers − 1</option>
+              <option value="1">1</option>
+              <option value="2">2</option>
+              <option value="3">3</option>
+              <option value="4">4</option>
+              <option value="5">5</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <label for="rule-maxEncountersPerDay">Max encounters/day</label>
+            <input type="number" id="rule-maxEncountersPerDay" min="1" max="10" step="1" value="5">
+          </div>
+          <div class="form-row">
+            <label for="rule-downbeatAddsEncounter">Down beat adds encounter</label>
+            <input type="checkbox" id="rule-downbeatAddsEncounter" checked>
+          </div>
+          <div class="form-row">
+            <label for="rule-numDays">Trip length (days)</label>
+            <input type="number" id="rule-numDays" min="1" max="14" step="1" value="5">
+          </div>
+        </div>
+
+        <!-- Simulation -->
+        <div class="card">
+          <h2>Simulation</h2>
+          <p style="font-size:0.78rem;color:var(--text-muted);margin-bottom:10px">
+            Aggregate simulations run in a background worker to keep the UI responsive.
+            1 M sims may take 10–30 s depending on device.
+          </p>
+          <div style="margin-bottom:10px">
+            <div style="font-size:0.82rem;color:var(--text-muted);margin-bottom:6px">Number of simulations:</div>
+            <div class="sim-count-row" id="sim-count-btns">
+              <button class="sim-count-btn active" data-n="1000">1 K</button>
+              <button class="sim-count-btn" data-n="10000">10 K</button>
+              <button class="sim-count-btn" data-n="100000">100 K</button>
+              <button class="sim-count-btn" data-n="1000000">1 M</button>
+            </div>
+            <input type="hidden" id="num-sims" value="1000">
+          </div>
+          <div class="action-row">
+            <button class="btn" id="btn-run-batch">Run Simulations</button>
+            <button class="btn btn-secondary" id="btn-run-single">Run Single Game</button>
+          </div>
+          <div class="progress-wrap" id="batch-progress">
+            <div class="progress-track"><div class="progress-fill" id="batch-progress-bar"></div></div>
+            <div class="progress-label" id="batch-progress-label">0%</div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ── STATS PANEL ────────────────────────────────────────────────── -->
+    <section id="panel-stats" class="tab-panel">
+      <div class="summary-bar" id="summary-stats">
+        <span style="color:var(--text-muted)">Run a simulation to see results.</span>
+      </div>
+      <div class="action-row" style="margin-bottom:12px">
+        <button class="btn btn-secondary" id="btn-run-single-from-stats">Step Through a Single Game →</button>
+      </div>
+      <div class="charts-grid">
+        <div class="chart-card"><canvas id="chart-spoons"></canvas></div>
+        <div class="chart-card"><canvas id="chart-downbeats"></canvas></div>
+        <div class="chart-card"><canvas id="chart-encounters"></canvas></div>
+        <div class="chart-card"><canvas id="chart-reversals"></canvas></div>
+        <div class="chart-card"><canvas id="chart-crisis"></canvas></div>
+        <div class="chart-card"><canvas id="chart-cascades"></canvas></div>
+      </div>
+    </section>
+
+    <!-- ── SINGLE GAME PANEL ──────────────────────────────────────────── -->
+    <section id="panel-single" class="tab-panel">
+      <div class="single-controls">
+        <button class="btn btn-secondary" id="btn-step-back" disabled>← Back</button>
+        <button class="btn" id="btn-step-forward">Next →</button>
+        <button class="btn btn-secondary" id="btn-reveal-all">Reveal All</button>
+        <span class="step-count" id="step-count">—</span>
+        <button class="btn btn-secondary" id="btn-run-single-2" style="margin-left:auto">New Game</button>
+      </div>
+      <div id="single-game-log">
+        <p style="color:var(--text-muted);font-size:0.85rem">
+          Run a single game from the Configure tab, or click "Step Through a Single Game" from the Stats tab.
+        </p>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<script type="module">
+  import { init } from './src/ui.js';
+
+  // Sim count picker
+  document.querySelectorAll('.sim-count-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.sim-count-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('num-sims').value = btn.dataset.n;
+      // Trigger change so state picks it up
+      document.getElementById('num-sims').dispatchEvent(new Event('change'));
+    });
+  });
+
+  // "New Game" button in single panel
+  document.getElementById('btn-run-single-2')?.addEventListener('click', () => {
+    document.getElementById('btn-run-single')?.click();
+  });
+
+  // Encounter base select: pass "auto" as sentinel
+  document.getElementById('rule-encounterBase')?.addEventListener('change', function() {
+    // handled in ui.js via 'auto' sentinel
+  });
+
+  init();
+</script>
+</body>
+</html>
