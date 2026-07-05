@@ -29,6 +29,8 @@ src/
 ```
 Requires an HTTP server (ES modules + Web Worker can't run from `file://`).
 Dev: `python3 -m http.server 8080` in repo root.
+Windows/PowerShell: run `.\start.ps1` from the repo root — it finds Python on
+PATH, starts the same server, and opens the page in your default browser.
 
 ## What's implemented
 - **Simulation engine**: spoon recovery (day 1 vs subsequent days), encounter loop with cascade (down beat → extra encounter, capped at 5), archetype reversal/crisis, grief rolls, reach-out/connection mechanic, memory of the dead
